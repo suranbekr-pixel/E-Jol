@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ky">
+<head>
+    <meta charset="UTF-8">
+    <title>E-Jol — Логистика жана Жүргүнчүлөр Платформасы</title>
+    <style>
+        body { font-family: sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 700px; margin: 0 auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1, h2 { text-align: center; color: #2c3e50; }
+        .section { background: #eef2f7; padding: 20px; border-radius: 8px; margin-bottom: 25px; }
+        input, select, button { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border-radius: 6px; border: 1px solid #ccc; font-size: 15px; }
+        button { background: #27ae60; color: white; border: none; font-weight: bold; cursor: pointer; }
+        button:hover { background: #219653; }
+        .card { border: 1px solid #ddd; padding: 15px; margin-top: 10px; border-radius: 6px; background: white; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .flex-box { display: flex; gap: 10px; }
+        .cargo-img { max-width: 150px; border-radius: 6px; display: block; margin-top: 10px; border: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🚗 E-Jol "Яндекс Фура" Платформасы</h1>
+
+    <div class="section">
+        <h2>🔍 Жүргүнчү: Поездка Издөө</h2>
+        <div class="flex-box">
+            <input type="text" id="searchFrom" placeholder="Кайсы жерден?" value="Bishkek">
+            <input type="text" id="searchTo" placeholder="Кайсы жерге?" value="Manas">
+        </div>
+        <button onclick="searchTrips()">Издөө</button>
+        <div id="searchResult"></div>
+    </div>
+
+    <div class="section">
+        <h2>🚖 Айдоочу: Жаңы Поездка Кошуу</h2>
+        <div class="flex-box">
+            <input type="text" id="tripFrom" placeholder="Кайсы жерден?">
+            <input type="text" id="tripTo" placeholder="Кайсы жерге?">
+        </div>
+        <div class="flex-box">
+            <input type="number" id="tripSeats" placeholder="Бош орун саны">
+            <input type="number" id="tripPrice" placeholder="Баасы (сом)">
+        </div>
+        <input type="text" id="tripTime" placeholder="Убактысы (мис: Саат 14:00)">
+        <button onclick="addTrip()" style="background: #2980b9;">Жарыяны кошуу</button>
+    </div>
+
+    <div class="section">
+        <h2>📦 Жүк Ээси: Товар тууралуу билдирүү кошуу (Яндекс логистика)</h2>
+        <form id="cargoForm">
+            <input type="text" name="title" placeholder="Товардын аты (мис: Кийимдер, Курулуш материалдары)" required>
+            <div class="flex-box">
+                <input type="text" name="from_city" placeholder="Кайсы жерден?" required>
+                <input type="text" name="to_city" placeholder="Кайсы жерге?" required>
+            </div>
+            <div class="flex-box">
+                <input type="text" name="weight" placeholder="Салмагы (мис: 2 тонна)">
+                <input type="number" name="price" placeholder="Жеткирүү баасы (сом)" required>
+            </div>
+            <input type="text" name="phone" placeholder="Байланыш телефону" required>
+            <label style="font-size: 13px; font-weight: bold; color: #555;">📸 Товардын сүрөтүн тандаңыз:</label>
+            <input type="file" name="file" accept="image/*" required>
+            <button type="submit" style="background: #e67e22;">Жүктү Базага Жарыялоо</button>
+        </form>
+    </div>
+
+    <div class="section" style="background: #fef5ec; border: 1px solid #f5d6b7;">
+        <h2>🚛 Айдоочу үчүн: Жеткириле турган жүктөрдүн лентасы</h2>
+        <button onclick="loadCargoList()" style="background: #d35400; margin-bottom: 15px;">🔄 Тизмени Базадан Жаңылоо</button>
+        <div id="cargoListResult"></div>
+    </div>
+</div>
+
+<script>
+    const API_URL = "http://127.0.0.1:8000";
+
+    // Баракча ачылганда дароо базадагы жүктөрдү жүктөө
+    window.onload = function() {
+        loadCargoList();
+    };
+
+    // 1. Поездка издөө
+    async function searchTrips() {
+        const from = document.getElementById('searchFrom').value;
+        const to = document.getElementById('searchTo').value;
+        const resDiv = document.getElementById('searchResult');
+        resDiv.innerHTML = "Издеп жатат...";
+        try {
+            const res = await fetch(`${API_URL}/trips/search?from_city=${from}&to_city=${to}`);
+            const data = await res.json();
+            if(data.status === "success" && data.trips.length > 0) {
+                resDiv.innerHTML = "";
+                data.trips.forEach(t => {
+                    resDiv.innerHTML += `
+                        <div class="card">
+                            <h3>${t.from_city} ➡️ ${t.to_city}</h3>
+                            <p>💰 Баасы: ${t.price} сом | 📅 Убактысы: ${t.departure_time}</p>
+                            <p>👤 Box орун: <b>${t.available_seats}</b></p>
+                            <button onclick="bookTrip(${t.id})" style="width:120px; background:#2980b9;">Брондоо</button>
+                        </div>`;
+                });
+            } else { resDiv.innerHTML = "<p style='color:red;'>Поездка табылган жок!</p>"; }
+        } catch(e) { resDiv.innerHTML = "Сервер өчүп турат!"; }
+    }
+
+    // 2. Орун брондоо
+    async function bookTrip(id) {
+        try {
+            const res = await fetch(`${API_URL}/bookings/book`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ trip_id: id, passenger_id: 1, seats_booked: 1 })
+            });
+            if(res.ok) { alert("Ийгиликтүү брондолду!"); searchTrips(); }
+        } catch(e) { alert("Ката кетти!"); }
+    }
+
+    // 3. Айдоочу жарыя кошуусу
+    async function addTrip() {
+        const from = document.getElementById('tripFrom').value;
+        const to = document.getElementById('tripTo').value;
+        const seats = document.getElementById('tripSeats').value;
+        const price = document.getElementById('tripPrice').value;
+        const time = document.getElementById('tripTime').value;
+        if(!from || !to || !seats || !price) { alert("Баарын толтур!"); return; }
+
+        try {
+            const res = await fetch(`${API_URL}/trips/create`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ driver_id: 1, from_city: from, to_city: to, departure_time: time, available_seats: parseInt(seats), price: parseInt(price) })
+            });
+            if(res.ok) { alert("Ийгиликтүү кошулду!"); }
+        } catch(e) { alert("Ката кетти!"); }
+    }
+
+    // 4. Жүктү базага сүрөтү менен кошуу
+    document.getElementById('cargoForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const formData = new FormData(e.target);
+        try {
+            const res = await fetch(`${API_URL}/cargo/add`, {
+                method: 'POST',
+                body: formData
+            });
+            if(res.ok) {
+                alert("Керемет! Жүк маалымат базасына туруктуу сакталды!");
+                e.target.reset();
+                loadCargoList(); // Тизмени автоматтык түрдө жаңылоо
+            }
+        } catch(error) { alert("Ката кетти!"); }
+    });
+
+    // 5. Базадан жүктөрдүн реалдуу тизмесин тартып келүү
+    async function loadCargoList() {
+        const listDiv = document.getElementById('cargoListResult');
+        try {
+            const res = await fetch(`${API_URL}/cargo/list`);
+            const data = await res.json();
+
+            if(data.status === "success" && data.cargo_list.length > 0) {
+                listDiv.innerHTML = "";
+                data.cargo_list.forEach(c => {
+                    listDiv.innerHTML += `
+                        <div class="card" style="border-left: 5px solid #e67e22; background: #fff;">
+                            <span style="background:#e67e22; color:white; padding:3px 7px; border-radius:4px; font-size:12px; font-weight:bold;">📦 ФУРАГА ЖҮК</span>
+                            <h3>Товар: ${c.title}</h3>
+                            <p>📍 Багыты: <b>${c.from_city} ➡️ ${c.to_city}</b></p>
+                            <p>⚖️ Салмагы: <b>${c.weight}</b> | 💵 Сунушталган баасы: <b style="color:#27ae60;">${c.price} сом</b></p>
+                            <p>📞 Байланыш тел: <b style="color:#2980b9;">${c.phone}</b></p>
+                            <img src="${c.image_url}" class="cargo-img" alt="Товардын сүрөтү" onerror="this.src='https://placehold.co/150?text=Сүрөт+Жок'">
+                            <button onclick="takeCargoFromDb(${c.id}, '${c.phone}')" style="background:#d35400; margin-top:10px; width:180px;">Жүктү алам</button>
+                        </div>`;
+                });
+            } else {
+                listDiv.innerHTML = `<p style="text-align:center; color:#7f8c8d;">Азырынча базада жарыяланган жүктөр жок.</p>`;
+            }
+        } catch(e) { listDiv.innerHTML = "Бекенд серверин текшериңиз!"; }
+    }
+
+    // Айдоочу жүктү алганда базадан өчүрүү
+    async function takeCargoFromDb(id, phone) {
+        if(confirm(`Бул жүктү алууну каалайсызбы?\nКардардын номери: ${phone}`)) {
+            try {
+                const res = await fetch(`${API_URL}/cargo/take/${id}`, { method: 'POST' });
+                if(res.ok) {
+                    alert("Жүк сиздин намысыңызга жазылды! Тизмеден өчүрүлдү.");
+                    loadCargoList();
+                }
+            } catch(e) { alert("Ката кетти!"); }
+        }
+    }
+</script>
+</body>
+</html>
